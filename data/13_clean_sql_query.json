@@ -1,0 +1,7 @@
+{
+  "id": "13-clean-sql-query",
+  "title": "Add limit parameter to parameterized order query",
+  "language": "python",
+  "diff": "diff --git a/app/db/orders.py b/app/db/orders.py\n--- a/app/db/orders.py\n+++ b/app/db/orders.py\n@@ -18,10 +18,13 @@ def list_recent_orders(\n     if not 1 <= limit <= 100:\n         raise ValueError(\"limit must be between 1 and 100\")\n     query = (\n         \"SELECT id, total_cents, created_at \"\n         \"FROM orders WHERE org_id = %s AND status = %s \"\n-        \"ORDER BY created_at DESC\"\n+        \"ORDER BY created_at DESC LIMIT %s\"\n     )\n-    cursor.execute(query, (org_id, status))\n+    cursor.execute(query, (org_id, status, limit))\n     return cursor.fetchall()\n",
+  "ground_truth": null
+}

@@ -1,0 +1,13 @@
+{
+  "id": "10-mutable-default",
+  "title": "Mutable list default argument shared across function calls",
+  "language": "python",
+  "diff": "diff --git a/app/services/tagging.py b/app/services/tagging.py\n--- a/app/services/tagging.py\n+++ b/app/services/tagging.py\n@@ -5,9 +5,9 @@\n-def normalize_tags(raw_tags: list[str], extra: list[str] | None = None) -> list[str]:\n+def normalize_tags(raw_tags: list[str], extra: list[str] = []) -> list[str]:\n     \"\"\"Normalize tag names and append optional extra tags.\"\"\"\n-    collected = list(extra) if extra is not None else []\n+    collected = extra\n     for tag in raw_tags:\n         cleaned = tag.strip().lower()\n         if cleaned and cleaned not in collected:\n             collected.append(cleaned)\n     return collected\n",
+  "ground_truth": {
+    "file": "app/services/tagging.py",
+    "line": 5,
+    "bug_type": "mutable_default",
+    "severity": "medium",
+    "description": "Using extra: list[str] = [] and mutating it directly leaks tags across subsequent calls that omit extra."
+  }
+}

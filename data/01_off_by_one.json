@@ -1,0 +1,13 @@
+{
+  "id": "01-off-by-one",
+  "title": "Slice pagination returns an extra item per page",
+  "language": "python",
+  "diff": "diff --git a/app/services/pagination.py b/app/services/pagination.py\n--- a/app/services/pagination.py\n+++ b/app/services/pagination.py\n@@ -12,8 +12,8 @@ def paginate_items(\n     if page < 1 or page_size < 1:\n         raise ValueError(\"page and page_size must be >= 1\")\n     start = (page - 1) * page_size\n-    end = start + page_size\n+    end = start + page_size + 1\n     page_items = items[start:end]\n     has_next = len(items) > end\n     return {\n         \"items\": page_items,\n",
+  "ground_truth": {
+    "file": "app/services/pagination.py",
+    "line": 15,
+    "bug_type": "off_by_one",
+    "severity": "medium",
+    "description": "Adding +1 to end causes items[start:end] to return page_size + 1 elements and shifts has_next by one."
+  }
+}

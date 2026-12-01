@@ -1,0 +1,13 @@
+{
+  "id": "03-sql-injection",
+  "title": "Interpolate user search filter directly into SQL string",
+  "language": "python",
+  "diff": "diff --git a/app/db/orders.py b/app/db/orders.py\n--- a/app/db/orders.py\n+++ b/app/db/orders.py\n@@ -18,10 +18,9 @@ def search_orders(cursor: Cursor, org_id: int, status: str) -> list[dict]:\n     \"\"\"Fetch orders for an organization filtered by status.\"\"\"\n     query = (\n-        \"SELECT id, total_cents, created_at \"\n-        \"FROM orders WHERE org_id = %s AND status = %s \"\n-        \"ORDER BY created_at DESC\"\n+        f\"SELECT id, total_cents, created_at FROM orders \"\n+        f\"WHERE org_id = {org_id} AND status = '{status}' ORDER BY created_at DESC\"\n     )\n-    cursor.execute(query, (org_id, status))\n+    cursor.execute(query)\n     return cursor.fetchall()\n",
+  "ground_truth": {
+    "file": "app/db/orders.py",
+    "line": 21,
+    "bug_type": "sql_injection",
+    "severity": "critical",
+    "description": "User-supplied status is interpolated directly into an f-string SQL query instead of using query parameters."
+  }
+}

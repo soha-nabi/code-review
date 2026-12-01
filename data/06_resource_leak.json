@@ -1,0 +1,13 @@
+{
+  "id": "06-resource-leak",
+  "title": "Database connection not closed when query raises an exception",
+  "language": "python",
+  "diff": "diff --git a/app/db/exporter.py b/app/db/exporter.py\n--- a/app/db/exporter.py\n+++ b/app/db/exporter.py\n@@ -14,7 +14,9 @@ def count_active_sessions(pool: ConnectionPool, tenant_id: str) -> int:\n     \"\"\"Return number of active sessions for a tenant.\"\"\"\n-    with pool.acquire() as conn:\n-        row = conn.execute(\"SELECT COUNT(*) FROM sessions WHERE tenant_id = %s\", (tenant_id,))\n-        return int(row[0])\n+    conn = pool.acquire()\n+    row = conn.execute(\"SELECT COUNT(*) FROM sessions WHERE tenant_id = %s\", (tenant_id,))\n+    result = int(row[0])\n+    conn.close()\n+    return result\n",
+  "ground_truth": {
+    "file": "app/db/exporter.py",
+    "line": 17,
+    "bug_type": "resource_leak",
+    "severity": "medium",
+    "description": "Replacing the context manager with manual conn.close() leaks the pooled connection if conn.execute() raises."
+  }
+}

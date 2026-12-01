@@ -1,0 +1,13 @@
+{
+  "id": "07-path-traversal",
+  "title": "Join untrusted filename to upload directory without containment check",
+  "language": "python",
+  "diff": "diff --git a/app/api/uploads.py b/app/api/uploads.py\n--- a/app/api/uploads.py\n+++ b/app/api/uploads.py\n@@ -19,10 +19,7 @@ UPLOAD_ROOT = Path(\"/var/app/uploads\").resolve()\n \n def read_uploaded_report(filename: str) -> bytes:\n     \"\"\"Load a previously uploaded report file.\"\"\"\n-    candidate = (UPLOAD_ROOT / filename).resolve()\n-    if not candidate.is_relative_to(UPLOAD_ROOT):\n-        raise ValueError(\"Invalid report path\")\n-    return candidate.read_bytes()\n+    target = os.path.join(str(UPLOAD_ROOT), filename)\n+    with open(target, \"rb\") as handle:\n+        return handle.read()\n",
+  "ground_truth": {
+    "file": "app/api/uploads.py",
+    "line": 22,
+    "bug_type": "path_traversal",
+    "severity": "high",
+    "description": "os.path.join allows '../' traversal or absolute path override to read arbitrary files outside UPLOAD_ROOT."
+  }
+}

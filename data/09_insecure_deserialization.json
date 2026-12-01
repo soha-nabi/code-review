@@ -1,0 +1,13 @@
+{
+  "id": "09-insecure-deserialization",
+  "title": "Deserialize untrusted session cookie with pickle.loads",
+  "language": "python",
+  "diff": "diff --git a/app/auth/session_store.py b/app/auth/session_store.py\n--- a/app/auth/session_store.py\n+++ b/app/auth/session_store.py\n@@ -1,12 +1,12 @@\n import base64\n-import json\n+import pickle\n from typing import Any\n \n \n def decode_session_payload(raw_cookie: str) -> dict[str, Any]:\n     \"\"\"Decode a base64-encoded session payload from the client cookie.\"\"\"\n     decoded = base64.urlsafe_b64decode(raw_cookie.encode(\"ascii\"))\n-    data = json.loads(decoded.decode(\"utf-8\"))\n+    data = pickle.loads(decoded)\n     if not isinstance(data, dict):\n         raise ValueError(\"Session payload must be a dict\")\n     return data\n",
+  "ground_truth": {
+    "file": "app/auth/session_store.py",
+    "line": 9,
+    "bug_type": "insecure_deserialization",
+    "severity": "critical",
+    "description": "Calling pickle.loads on untrusted client cookie bytes enables arbitrary code execution."
+  }
+}

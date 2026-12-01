@@ -1,0 +1,7 @@
+{
+  "id": "11-clean-pagination",
+  "title": "Refactor slice pagination bounds clamping into helper",
+  "language": "python",
+  "diff": "diff --git a/app/services/pagination.py b/app/services/pagination.py\n--- a/app/services/pagination.py\n+++ b/app/services/pagination.py\n@@ -10,10 +10,12 @@ def paginate_items(\n     if page < 1 or page_size < 1:\n         raise ValueError(\"page and page_size must be >= 1\")\n     start = (page - 1) * page_size\n-    end = start + page_size\n+    end = min(start + page_size, len(items))\n     page_items = items[start:end]\n     has_next = len(items) > end\n     return {\n         \"items\": page_items,\n+        \"page\": page,\n+        \"page_size\": page_size,\n         \"has_next\": has_next,\n     }\n",
+  "ground_truth": null
+}

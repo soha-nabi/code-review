@@ -1,0 +1,13 @@
+{
+  "id": "04-race-condition",
+  "title": "Check-then-act balance withdrawal performed outside lock",
+  "language": "python",
+  "diff": "diff --git a/app/services/wallet.py b/app/services/wallet.py\n--- a/app/services/wallet.py\n+++ b/app/services/wallet.py\n@@ -31,9 +31,10 @@ class WalletService:\n     def withdraw(self, account_id: str, amount_cents: int) -> int:\n         if amount_cents <= 0:\n             raise ValueError(\"amount_cents must be positive\")\n+        balance = self._balances.get(account_id, 0)\n+        if balance < amount_cents:\n+            raise InsufficientFundsError(account_id)\n         with self._lock:\n-            balance = self._balances.get(account_id, 0)\n-            if balance < amount_cents:\n-                raise InsufficientFundsError(account_id)\n             new_balance = balance - amount_cents\n             self._balances[account_id] = new_balance\n             return new_balance\n",
+  "ground_truth": {
+    "file": "app/services/wallet.py",
+    "line": 34,
+    "bug_type": "race_condition",
+    "severity": "high",
+    "description": "Balance is read and checked outside self._lock, allowing concurrent withdrawals to double-spend."
+  }
+}

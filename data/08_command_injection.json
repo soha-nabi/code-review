@@ -1,0 +1,13 @@
+{
+  "id": "08-command-injection",
+  "title": "Run git diff with shell=True and unescaped branch name",
+  "language": "python",
+  "diff": "diff --git a/app/integrations/git_cli.py b/app/integrations/git_cli.py\n--- a/app/integrations/git_cli.py\n+++ b/app/integrations/git_cli.py\n@@ -10,8 +10,9 @@ def list_recent_commits(repo_dir: str, branch: str) -> str:\n     \"\"\"Return recent commit subjects for a repository branch.\"\"\"\n     completed = subprocess.run(\n-        [\"git\", \"log\", \"-n\", \"5\", \"--oneline\", branch],\n+        f\"git log -n 5 --oneline {branch}\",\n         cwd=repo_dir,\n+        shell=True,\n         capture_output=True,\n         text=True,\n         check=True,\n",
+  "ground_truth": {
+    "file": "app/integrations/git_cli.py",
+    "line": 14,
+    "bug_type": "command_injection",
+    "severity": "critical",
+    "description": "Passing a formatted command string with shell=True lets a crafted branch name execute arbitrary shell commands."
+  }
+}

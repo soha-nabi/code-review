@@ -1,0 +1,13 @@
+{
+  "id": "02-null-handling",
+  "title": "Dereference optional user profile without None check",
+  "language": "python",
+  "diff": "diff --git a/app/services/users.py b/app/services/users.py\n--- a/app/services/users.py\n+++ b/app/services/users.py\n@@ -24,9 +24,9 @@ def get_display_domain(repo: UserRepo, user_id: str) -> str:\n     \"\"\"Return normalized email domain for a user.\"\"\"\n     user = repo.find_by_id(user_id)\n-    if user is None or not user.email:\n-        return \"unknown\"\n-    return user.email.split(\"@\")[-1].lower()\n+    domain = user.email.split(\"@\")[-1].lower()\n+    return domain or \"unknown\"\n \n def format_handle(username: str) -> str:\n     return f\"@{username.strip().lower()}\"\n",
+  "ground_truth": {
+    "file": "app/services/users.py",
+    "line": 27,
+    "bug_type": "null_handling",
+    "severity": "high",
+    "description": "repo.find_by_id(user_id) can return None, so accessing user.email without a None guard raises AttributeError."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "05-wrong-auth-check",
+  "title": "Authorization check compares invoice owner against request param instead of current user",
+  "language": "python",
+  "diff": "diff --git a/app/api/invoices.py b/app/api/invoices.py\n--- a/app/api/invoices.py\n+++ b/app/api/invoices.py\n@@ -40,8 +40,8 @@ def download_invoice(\n     invoice = invoice_repo.get_or_404(invoice_id)\n-    if not current_user.is_admin and invoice.owner_id != current_user.id:\n+    if not current_user.is_admin and invoice.owner_id != requested_by_user_id:\n         raise PermissionError(\"You do not have access to this invoice\")\n     return storage.read_pdf(invoice.storage_key)\n",
+  "ground_truth": {
+    "file": "app/api/invoices.py",
+    "line": 41,
+    "bug_type": "wrong_auth_check",
+    "severity": "critical",
+    "description": "Ownership is checked against caller-controlled requested_by_user_id instead of authenticated current_user.id (IDOR)."
+  }
+}

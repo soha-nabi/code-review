@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "review-bench"
+version = "0.1.0"
+description = "Zero-cost benchmark comparing AI and static code review tools on pull-request diffs."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+reviewbench = "reviewbench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["reviewbench*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
