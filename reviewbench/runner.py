@@ -79,17 +79,23 @@ def run_benchmark(
     metrics_list: list[ReviewerMetrics] = []
     for reviewer in active_reviewers:
         findings_by_sample: dict[str, list[Finding]] = {}
+        failed_reason: str | None = None
         for sample in samples:
             try:
                 findings_by_sample[sample.id] = cache.get_or_run(reviewer, sample.diff)
             except ReviewerError as exc:
                 if strict:
                     raise
+                failed_reason = f"Failed on {sample.id}: {exc}"
                 print(
-                    f"[warn] {reviewer.name} failed on {sample.id}: {exc}",
+                    f"[skip] {reviewer.name}: {failed_reason}",
                     file=sys.stderr,
                 )
-                findings_by_sample[sample.id] = []
+                break
+
+        if failed_reason is not None:
+            skipped_reviewers[reviewer.name] = failed_reason
+            continue
 
         metrics_list.append(
             score_reviewer(
@@ -101,12 +107,16 @@ def run_benchmark(
         )
 
     out_dir = output_dir if output_dir is not None else DEFAULT_OUTPUT_DIR
+    buggy_count = sum(1 for sample in samples if not sample.is_clean)
+    clean_count = len(samples) - buggy_count
     payload = build_results_payload(
         metrics_list,
         line_tolerance=line_tolerance,
         cache_hits=cache.hits,
         cache_misses=cache.misses,
         skipped_reviewers=skipped_reviewers,
+        buggy_samples=buggy_count,
+        clean_samples=clean_count,
     )
     results_json_path = write_results_json(payload, out_dir / "results.json")
     report_md_path = write_markdown_report(payload, out_dir / "report.md")

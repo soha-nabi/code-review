@@ -105,6 +105,9 @@ def score_reviewer(
     line_tolerance: int = DEFAULT_LINE_TOLERANCE,
 ) -> ReviewerMetrics:
     """Aggregate precision, recall, F1, clean-diff FPs, and bug-type breakdown."""
+    if line_tolerance < 0:
+        raise ValueError("line_tolerance must be >= 0")
+
     evaluations: list[SampleEvaluation] = []
     bug_type_counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # [total, tp]
 

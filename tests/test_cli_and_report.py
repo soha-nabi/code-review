@@ -192,3 +192,58 @@ def test_render_markdown_report_collects_samples_when_first_reviewer_empty() -> 
 
     assert "## Sample-by-Sample Outcomes" in report
     assert "| `01-off-by-one` | - | Missed |" in report
+
+
+def test_cli_rejects_blank_or_comma_only_reviewers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    called = False
+
+    def _fail_if_called(**_: object) -> object:
+        nonlocal called
+        called = True
+        raise AssertionError("run_benchmark should not be called for empty --reviewers")
+
+    monkeypatch.setattr("reviewbench.cli.run_benchmark", _fail_if_called)
+
+    assert main(["run", "--reviewers", " , , "]) == 1
+    assert called is False
+
+
+def test_non_strict_failed_reviewer_is_marked_skipped_not_scored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from reviewbench.models import Finding
+    from reviewbench.reviewers.base import Reviewer, ReviewerError
+
+    class _FailingReviewer(Reviewer):
+        name = "failing_bot"
+
+        def review(self, diff: str) -> list[Finding]:
+            raise ReviewerError("API rate limit exceeded")
+
+    from reviewbench.reviewers.rule_based import RuleBasedReviewer
+
+    def fake_get_reviewer(name: str) -> Reviewer:
+        if name == "failing_bot":
+            return _FailingReviewer()
+        return RuleBasedReviewer()
+
+    monkeypatch.setattr("reviewbench.runner.get_reviewer", fake_get_reviewer)
+
+    result = run_benchmark(
+        reviewer_names=["failing_bot", "rule_based"],
+        data_dir=DEFAULT_DATA_DIR,
+        output_dir=tmp_path / "out",
+        cache_dir=tmp_path / "cache",
+        strict=False,
+    )
+
+    leaderboard_names = [row["reviewer"] for row in result.payload["leaderboard"]]
+    assert leaderboard_names == ["rule_based"]
+    assert "failing_bot" in result.payload["skipped_reviewers"]
+    assert "API rate limit exceeded" in result.payload["skipped_reviewers"]["failing_bot"]
+
+    report_text = result.report_md_path.read_text(encoding="utf-8")
+    assert "## Skipped Reviewers" in report_text
+    assert "`failing_bot`" in report_text

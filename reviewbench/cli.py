@@ -25,7 +25,7 @@ def _non_negative_int(raw: str) -> int:
 
 
 def _parse_reviewers(raw_values: list[str] | None) -> list[str] | None:
-    if not raw_values:
+    if raw_values is None:
         return None
     names: list[str] = []
     for item in raw_values:
@@ -33,7 +33,9 @@ def _parse_reviewers(raw_values: list[str] | None) -> list[str] | None:
             cleaned = part.strip()
             if cleaned and cleaned not in names:
                 names.append(cleaned)
-    return names or None
+    if not names:
+        raise ValueError("--reviewers requires at least one non-empty reviewer name.")
+    return names
 
 
 def build_parser() -> argparse.ArgumentParser:

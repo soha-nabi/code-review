@@ -31,11 +31,21 @@ def build_results_payload(
     cache_hits: int,
     cache_misses: int,
     skipped_reviewers: dict[str, str] | None = None,
+    buggy_samples: int | None = None,
+    clean_samples: int | None = None,
 ) -> dict[str, Any]:
     """Build serializable results dictionary for results.json and report.md."""
     ranked = rank_metrics(metrics)
-    total_buggy = ranked[0].total_buggy_samples if ranked else 0
-    total_clean = ranked[0].total_clean_samples if ranked else 0
+    total_buggy = (
+        buggy_samples
+        if buggy_samples is not None
+        else (ranked[0].total_buggy_samples if ranked else 0)
+    )
+    total_clean = (
+        clean_samples
+        if clean_samples is not None
+        else (ranked[0].total_clean_samples if ranked else 0)
+    )
 
     return {
         "generated_at": datetime.now(UTC).isoformat(),

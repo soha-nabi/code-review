@@ -157,3 +157,8 @@ def test_score_reviewer_handles_zero_findings_without_division_error() -> None:
     assert metrics.f1 == 0.0
     assert metrics.false_negatives == 1
     assert metrics.clean_diff_false_positives == 0
+
+
+def test_score_reviewer_negative_tolerance_raises_even_with_empty_samples() -> None:
+    with pytest.raises(ValueError, match="line_tolerance"):
+        score_reviewer("bot", [], {}, line_tolerance=-1)
