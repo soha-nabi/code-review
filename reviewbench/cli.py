@@ -14,6 +14,16 @@ from reviewbench.runner import run_benchmark
 from reviewbench.scoring import DEFAULT_LINE_TOLERANCE
 
 
+def _non_negative_int(raw: str) -> int:
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid integer value: '{raw}'") from exc
+    if value < 0:
+        raise argparse.ArgumentTypeError("--tolerance must be >= 0")
+    return value
+
+
 def _parse_reviewers(raw_values: list[str] | None) -> list[str] | None:
     if not raw_values:
         return None
@@ -62,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--tolerance",
-        type=int,
+        type=_non_negative_int,
         default=DEFAULT_LINE_TOLERANCE,
         help=f"Line proximity tolerance for matching findings (default: {DEFAULT_LINE_TOLERANCE}).",
     )

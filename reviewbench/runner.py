@@ -44,6 +44,9 @@ def run_benchmark(
     strict: bool = False,
 ) -> BenchmarkRunResult:
     """Execute selected reviewers over the dataset, score them, and write reports."""
+    if line_tolerance < 0:
+        raise ValueError("line_tolerance must be >= 0")
+
     load_dotenv()
 
     samples = load_dataset(data_dir if data_dir is not None else DEFAULT_DATA_DIR)

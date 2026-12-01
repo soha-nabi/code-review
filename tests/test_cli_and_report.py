@@ -98,3 +98,97 @@ def test_cli_explicit_unconfigured_reviewer_returns_nonzero(
         ]
     )
     assert exit_code == 1
+
+
+def test_cli_rejects_negative_tolerance_up_front(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    called = False
+
+    def _fail_if_called(**_: object) -> object:
+        nonlocal called
+        called = True
+        raise AssertionError("run_benchmark should not be called for invalid --tolerance")
+
+    monkeypatch.setattr("reviewbench.cli.run_benchmark", _fail_if_called)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["run", "--tolerance", "-1"])
+
+    assert exc_info.value.code == 2
+    assert called is False
+
+
+def test_render_markdown_report_shows_skipped_reviewers_when_leaderboard_empty() -> None:
+    from reviewbench.report import build_results_payload, render_markdown_report
+
+    payload = build_results_payload(
+        [],
+        line_tolerance=3,
+        cache_hits=0,
+        cache_misses=0,
+        skipped_reviewers={"gemini": "GEMINI_API_KEY missing"},
+    )
+    report = render_markdown_report(payload)
+
+    assert "## Skipped Reviewers" in report
+    assert "`gemini`: GEMINI_API_KEY missing" in report
+    assert "_No reviewers completed._" in report
+    assert report.index("## Skipped Reviewers") < report.index("## Leaderboard")
+
+
+def test_render_markdown_report_collects_samples_when_first_reviewer_empty() -> None:
+    from reviewbench.models import ReviewerMetrics, SampleEvaluation
+    from reviewbench.report import build_results_payload, render_markdown_report
+
+    empty_first = ReviewerMetrics(
+        reviewer_name="aaa_empty",
+        total_buggy_samples=1,
+        total_clean_samples=0,
+        true_positives=0,
+        false_positives=0,
+        false_negatives=0,
+        clean_diff_false_positives=0,
+        precision=0.0,
+        recall=0.0,
+        f1=0.0,
+        by_bug_type={},
+        sample_evaluations=[],
+    )
+    populated_second = ReviewerMetrics(
+        reviewer_name="zzz_populated",
+        total_buggy_samples=1,
+        total_clean_samples=0,
+        true_positives=0,
+        false_positives=0,
+        false_negatives=1,
+        clean_diff_false_positives=0,
+        precision=0.0,
+        recall=0.0,
+        f1=0.0,
+        by_bug_type={},
+        sample_evaluations=[
+            SampleEvaluation(
+                sample_id="01-off-by-one",
+                is_clean=False,
+                bug_type="off_by_one",
+                true_positive=False,
+                false_negatives=1,
+                false_positives=0,
+                matched_finding=None,
+                line_distance=None,
+                findings=[],
+            )
+        ],
+    )
+
+    payload = build_results_payload(
+        [empty_first, populated_second],
+        line_tolerance=3,
+        cache_hits=0,
+        cache_misses=1,
+    )
+    report = render_markdown_report(payload)
+
+    assert "## Sample-by-Sample Outcomes" in report
+    assert "| `01-off-by-one` | - | Missed |" in report

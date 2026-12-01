@@ -17,11 +17,12 @@ DEFAULT_LINE_TOLERANCE = 3
 
 
 def normalize_file_path(path: str) -> str:
-    """Normalize diff file paths across OS separators and git diff prefixes."""
+    """Normalize diff file paths across OS separators and a single leading prefix."""
     cleaned = path.strip().replace("\\", "/")
     for prefix in ("a/", "b/", "./"):
         if cleaned.startswith(prefix):
             cleaned = cleaned[len(prefix) :]
+            break
     return cleaned.lstrip("/")
 
 

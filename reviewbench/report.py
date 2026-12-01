@@ -98,9 +98,15 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
         f"- **Line matching tolerance:** `±{config['line_tolerance']}` lines",
         f"- **Cache stats:** {cache['hits']} hits, {cache['misses']} misses",
         "",
-        "## Leaderboard",
-        "",
     ]
+
+    if skipped:
+        lines.extend(["## Skipped Reviewers", ""])
+        for name, reason in sorted(skipped.items()):
+            lines.append(f"- `{name}`: {reason}")
+        lines.append("")
+
+    lines.extend(["## Leaderboard", ""])
 
     if not leaderboard:
         lines.append("_No reviewers completed._")
@@ -142,10 +148,14 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
                     )
             lines.append(f"| `{bug_type}` | " + " | ".join(cells) + " |")
 
-    # Per-sample detection matrix
-    sample_ids = [
-        ev["sample_id"] for ev in reviewers[0].get("sample_evaluations", [])
-    ]
+    # Per-sample detection matrix across all reviewers
+    sample_ids = list(
+        dict.fromkeys(
+            ev["sample_id"]
+            for r in reviewers
+            for ev in r.get("sample_evaluations", [])
+        )
+    )
     if sample_ids:
         lines.extend(["", "## Sample-by-Sample Outcomes", ""])
         header = "| Sample | " + " | ".join(f"`{r['reviewer_name']}`" for r in reviewers) + " |"
@@ -153,14 +163,18 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
         lines.extend([header, sep])
 
         eval_lookup = {
-            r["reviewer_name"]: {ev["sample_id"]: ev for ev in r["sample_evaluations"]}
+            r["reviewer_name"]: {
+                ev["sample_id"]: ev for ev in r.get("sample_evaluations", [])
+            }
             for r in reviewers
         }
         for sample_id in sample_ids:
             cells = []
             for r in reviewers:
-                ev = eval_lookup[r["reviewer_name"]][sample_id]
-                if ev["is_clean"]:
+                ev = eval_lookup[r["reviewer_name"]].get(sample_id)
+                if ev is None:
+                    cells.append("-")
+                elif ev["is_clean"]:
                     cells.append(
                         "Clean (0 FP)" if ev["false_positives"] == 0 else f"FP ({ev['false_positives']})"
                     )
@@ -172,11 +186,6 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
                     extra = f" +{ev['false_positives']} FP" if ev["false_positives"] else ""
                     cells.append(f"Missed{extra}")
             lines.append(f"| `{sample_id}` | " + " | ".join(cells) + " |")
-
-    if skipped:
-        lines.extend(["", "## Skipped Reviewers", ""])
-        for name, reason in sorted(skipped.items()):
-            lines.append(f"- `{name}`: {reason}")
 
     return "\n".join(lines) + "\n"
 

@@ -51,6 +51,13 @@ def test_normalize_file_path_strips_diff_prefixes_and_slashes() -> None:
     assert normalize_file_path("/app/db/orders.py") == "app/db/orders.py"
 
 
+def test_normalize_file_path_strips_at_most_one_leading_prefix() -> None:
+    assert normalize_file_path("a/b/foo.py") == "b/foo.py"
+    assert normalize_file_path("b/a/foo.py") == "a/foo.py"
+    assert normalize_file_path("./b/foo.py") == "b/foo.py"
+    assert normalize_file_path("/b/foo.py") == "b/foo.py"
+
+
 def test_evaluate_sample_exact_and_proximity_match() -> None:
     sample = _buggy_sample("s1", file="app/db/orders.py", line=21)
     findings = [
