@@ -1,0 +1,115 @@
+"""Benchmark execution orchestration for review-bench."""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from reviewbench.cache import DEFAULT_CACHE_DIR, ResponseCache
+from reviewbench.dataset import DEFAULT_DATA_DIR, load_dataset
+from reviewbench.env import load_dotenv
+from reviewbench.models import Finding, ReviewerMetrics
+from reviewbench.report import (
+    build_results_payload,
+    write_markdown_report,
+    write_results_json,
+)
+from reviewbench.reviewers import get_reviewer, list_reviewers
+from reviewbench.reviewers.base import Reviewer, ReviewerConfigError, ReviewerError
+from reviewbench.scoring import DEFAULT_LINE_TOLERANCE, score_reviewer
+
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "results"
+
+
+@dataclass(frozen=True, slots=True)
+class BenchmarkRunResult:
+    """Outputs and metadata produced by a benchmark run."""
+
+    payload: dict[str, Any]
+    results_json_path: Path
+    report_md_path: Path
+
+
+def run_benchmark(
+    *,
+    reviewer_names: Sequence[str] | None = None,
+    data_dir: Path | None = None,
+    output_dir: Path | None = None,
+    cache_dir: Path | None = None,
+    line_tolerance: int = DEFAULT_LINE_TOLERANCE,
+    use_cache: bool = True,
+    strict: bool = False,
+) -> BenchmarkRunResult:
+    """Execute selected reviewers over the dataset, score them, and write reports."""
+    load_dotenv()
+
+    samples = load_dataset(data_dir if data_dir is not None else DEFAULT_DATA_DIR)
+    explicit_selection = reviewer_names is not None and len(reviewer_names) > 0
+    selected_names = list(reviewer_names) if explicit_selection else list_reviewers()
+
+    cache = ResponseCache(
+        cache_dir=cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR,
+        enabled=use_cache,
+    )
+
+    active_reviewers: list[Reviewer] = []
+    skipped_reviewers: dict[str, str] = {}
+
+    for name in selected_names:
+        try:
+            active_reviewers.append(get_reviewer(name))
+        except ReviewerConfigError as exc:
+            if strict or explicit_selection:
+                raise
+            skipped_reviewers[name] = str(exc)
+            print(f"[skip] {name}: {exc}", file=sys.stderr)
+
+    if not active_reviewers:
+        raise ReviewerConfigError(
+            "No configured reviewers could be initialized. "
+            "Check your API keys or pass --reviewers rule_based."
+        )
+
+    metrics_list: list[ReviewerMetrics] = []
+    for reviewer in active_reviewers:
+        findings_by_sample: dict[str, list[Finding]] = {}
+        for sample in samples:
+            try:
+                findings_by_sample[sample.id] = cache.get_or_run(reviewer, sample.diff)
+            except ReviewerError as exc:
+                if strict:
+                    raise
+                print(
+                    f"[warn] {reviewer.name} failed on {sample.id}: {exc}",
+                    file=sys.stderr,
+                )
+                findings_by_sample[sample.id] = []
+
+        metrics_list.append(
+            score_reviewer(
+                reviewer.name,
+                samples,
+                findings_by_sample,
+                line_tolerance=line_tolerance,
+            )
+        )
+
+    out_dir = output_dir if output_dir is not None else DEFAULT_OUTPUT_DIR
+    payload = build_results_payload(
+        metrics_list,
+        line_tolerance=line_tolerance,
+        cache_hits=cache.hits,
+        cache_misses=cache.misses,
+        skipped_reviewers=skipped_reviewers,
+    )
+    results_json_path = write_results_json(payload, out_dir / "results.json")
+    report_md_path = write_markdown_report(payload, out_dir / "report.md")
+
+    return BenchmarkRunResult(
+        payload=payload,
+        results_json_path=results_json_path,
+        report_md_path=report_md_path,
+    )
