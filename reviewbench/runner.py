@@ -50,7 +50,9 @@ def run_benchmark(
     load_dotenv()
 
     samples = load_dataset(data_dir if data_dir is not None else DEFAULT_DATA_DIR)
-    explicit_selection = reviewer_names is not None and len(reviewer_names) > 0
+    explicit_selection = reviewer_names is not None
+    if explicit_selection and len(reviewer_names) == 0:
+        raise ValueError("reviewer_names cannot be empty; omit it to run all reviewers.")
     selected_names = list(reviewer_names) if explicit_selection else list_reviewers()
 
     cache = ResponseCache(

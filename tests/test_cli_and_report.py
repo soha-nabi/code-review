@@ -247,3 +247,13 @@ def test_non_strict_failed_reviewer_is_marked_skipped_not_scored(
     report_text = result.report_md_path.read_text(encoding="utf-8")
     assert "## Skipped Reviewers" in report_text
     assert "`failing_bot`" in report_text
+
+
+def test_run_benchmark_rejects_empty_reviewer_list(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="reviewer_names cannot be empty"):
+        run_benchmark(
+            reviewer_names=[],
+            data_dir=DEFAULT_DATA_DIR,
+            output_dir=tmp_path / "out",
+            cache_dir=tmp_path / "cache",
+        )

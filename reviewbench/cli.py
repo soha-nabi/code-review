@@ -123,6 +123,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         leaderboard = result.payload["leaderboard"]
         cache = result.payload["cache"]
         print("\n=== review-bench Leaderboard ===")
+        if not leaderboard:
+            print("(no reviewers completed)")
         for row in leaderboard:
             print(
                 f"#{row['rank']} {row['reviewer']:12s} | "
