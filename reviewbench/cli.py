@@ -88,6 +88,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail immediately if a reviewer is unconfigured or errors on a sample.",
     )
+    run_parser.add_argument(
+        "--skip-unconfigured",
+        action="store_true",
+        help="Skip explicitly requested reviewers whose API keys are missing.",
+    )
 
     subparsers.add_parser(
         "list-reviewers",
@@ -115,6 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 line_tolerance=args.tolerance,
                 use_cache=not args.no_cache,
                 strict=args.strict,
+                skip_unconfigured=args.skip_unconfigured,
             )
         except (DatasetValidationError, ReviewerError, KeyError, ValueError) as exc:
             print(f"Error: {exc}", file=sys.stderr)

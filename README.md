@@ -59,8 +59,14 @@ review-bench/
 
 ## Quickstart & Reproduction
 
-### 1. Prerequisites
+### 1. Prerequisites & Install
 - Python **3.11+**
+- Install the package with the `[dev]` extra (which includes `pytest`):
+
+```powershell
+pip install -e ".[dev]"
+```
+
 - Optional free-tier API keys for LLM reviewers:
   - `GEMINI_API_KEY` (Google AI Studio free tier, default model `gemini-2.5-flash`)
   - `GROQ_API_KEY` (Groq free tier, default model `llama-3.3-70b-versatile`)
@@ -95,7 +101,10 @@ Run specific reviewers or customize matching tolerance:
 python -m reviewbench run --reviewers rule_based gemini --tolerance 3
 ```
 
+Note: `--reviewers rule_based gemini` requires `GEMINI_API_KEY` to be set, unless you run with `--skip-unconfigured` (or omit `--reviewers` so unconfigured adapters are skipped automatically).
+
 Useful flags:
+- `--skip-unconfigured` — skip explicitly selected reviewers whose API keys are missing
 - `--no-cache` — bypass disk cache and re-query reviewers live
 - `--strict` — fail immediately on missing keys or API errors
 - `--output-dir path` — write `results.json` and `report.md` elsewhere

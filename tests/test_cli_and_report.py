@@ -257,3 +257,74 @@ def test_run_benchmark_rejects_empty_reviewer_list(tmp_path: Path) -> None:
             output_dir=tmp_path / "out",
             cache_dir=tmp_path / "cache",
         )
+
+
+def test_run_benchmark_dedupes_repeated_reviewer_names(tmp_path: Path) -> None:
+    result = run_benchmark(
+        reviewer_names=["rule_based", "rule_based"],
+        data_dir=DEFAULT_DATA_DIR,
+        output_dir=tmp_path / "out",
+        cache_dir=tmp_path / "cache",
+    )
+    assert [row["reviewer"] for row in result.payload["leaderboard"]] == ["rule_based"]
+    assert result.payload["cache"]["misses"] == 13
+    assert result.payload["cache"]["hits"] == 0
+
+
+def test_non_strict_malformed_json_from_llm_is_marked_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from io import BytesIO
+
+    class _FakeResponse:
+        def read(self) -> bytes:
+            return b"not-valid-json"
+
+        def __enter__(self) -> _FakeResponse:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "reviewbench.reviewers.llm_base.urllib.request.urlopen",
+        lambda *args, **kwargs: _FakeResponse(),
+    )
+
+    result = run_benchmark(
+        reviewer_names=["gemini", "rule_based"],
+        data_dir=DEFAULT_DATA_DIR,
+        output_dir=tmp_path / "out",
+        cache_dir=tmp_path / "cache",
+        strict=False,
+    )
+
+    assert [row["reviewer"] for row in result.payload["leaderboard"]] == ["rule_based"]
+    assert "gemini" in result.payload["skipped_reviewers"]
+    assert "Invalid JSON" in result.payload["skipped_reviewers"]["gemini"]
+
+
+def test_cli_skip_unconfigured_allows_missing_explicit_reviewer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr("reviewbench.runner.load_dotenv", lambda: None)
+
+    exit_code = main(
+        [
+            "run",
+            "--reviewers",
+            "rule_based",
+            "groq",
+            "--skip-unconfigured",
+            "--output-dir",
+            str(tmp_path / "out"),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+        ]
+    )
+    assert exit_code == 0
+    payload = json.loads((tmp_path / "out" / "results.json").read_text(encoding="utf-8"))
+    assert [row["reviewer"] for row in payload["leaderboard"]] == ["rule_based"]
+    assert "groq" in payload["skipped_reviewers"]

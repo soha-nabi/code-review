@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -42,6 +43,7 @@ def run_benchmark(
     line_tolerance: int = DEFAULT_LINE_TOLERANCE,
     use_cache: bool = True,
     strict: bool = False,
+    skip_unconfigured: bool = False,
 ) -> BenchmarkRunResult:
     """Execute selected reviewers over the dataset, score them, and write reports."""
     if line_tolerance < 0:
@@ -53,7 +55,9 @@ def run_benchmark(
     explicit_selection = reviewer_names is not None
     if explicit_selection and len(reviewer_names) == 0:
         raise ValueError("reviewer_names cannot be empty; omit it to run all reviewers.")
-    selected_names = list(reviewer_names) if explicit_selection else list_reviewers()
+    selected_names = (
+        list(dict.fromkeys(reviewer_names)) if explicit_selection else list_reviewers()
+    )
 
     cache = ResponseCache(
         cache_dir=cache_dir if cache_dir is not None else DEFAULT_CACHE_DIR,
@@ -67,7 +71,7 @@ def run_benchmark(
         try:
             active_reviewers.append(get_reviewer(name))
         except ReviewerConfigError as exc:
-            if strict or explicit_selection:
+            if strict or (explicit_selection and not skip_unconfigured):
                 raise
             skipped_reviewers[name] = str(exc)
             print(f"[skip] {name}: {exc}", file=sys.stderr)
@@ -85,8 +89,12 @@ def run_benchmark(
         for sample in samples:
             try:
                 findings_by_sample[sample.id] = cache.get_or_run(reviewer, sample.diff)
-            except ReviewerError as exc:
+            except (ReviewerError, json.JSONDecodeError) as exc:
                 if strict:
+                    if isinstance(exc, json.JSONDecodeError):
+                        raise ReviewerError(
+                            f"Invalid JSON from {reviewer.name} on {sample.id}: {exc}"
+                        ) from exc
                     raise
                 failed_reason = f"Failed on {sample.id}: {exc}"
                 print(
