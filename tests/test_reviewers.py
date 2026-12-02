@@ -201,3 +201,44 @@ def test_gemini_and_groq_mocked_http_calls(monkeypatch: pytest.MonkeyPatch) -> N
     assert groq_findings[0].line == 21
     assert captured_calls[0]["headers"]["x-goog-api-key"] == "test-gem-key"
     assert captured_calls[1]["headers"]["Authorization"] == "Bearer test-groq-key"
+
+
+def test_post_json_converts_malformed_json_to_reviewer_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from io import BytesIO
+
+    from reviewbench.reviewers.base import ReviewerError
+    from reviewbench.reviewers.llm_base import post_json
+
+    class _FakeResponse:
+        def __init__(self, body: bytes) -> None:
+            self._buf = BytesIO(body)
+
+        def read(self) -> bytes:
+            return self._buf.read()
+
+        def __enter__(self) -> _FakeResponse:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "reviewbench.reviewers.llm_base.urllib.request.urlopen",
+        lambda *args, **kwargs: _FakeResponse(b"<html>not json</html>"),
+    )
+
+    with pytest.raises(ReviewerError, match="Invalid JSON response"):
+        post_json("https://example.invalid/api", headers={}, payload={"x": 1})
+
+
+def test_llm_version_tag_changes_when_prompt_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    r1 = GeminiReviewer()
+    r2 = GeminiReviewer()
+    r2.system_prompt = r1.system_prompt + "\nExtra rule."
+
+    assert r1.version_tag != r2.version_tag

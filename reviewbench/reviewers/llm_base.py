@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -114,7 +115,12 @@ def post_json(
         try:
             with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
                 raw = resp.read().decode("utf-8")
-                return json.loads(raw)
+                try:
+                    return json.loads(raw)
+                except json.JSONDecodeError as exc:
+                    raise ReviewerError(
+                        f"Invalid JSON response from {url}: {exc}"
+                    ) from exc
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")
             last_error = ReviewerError(f"HTTP {exc.code} from {url}: {err_body}")
@@ -141,7 +147,8 @@ class LLMReviewer(Reviewer):
 
     @property
     def version_tag(self) -> str:
-        return f"{self.name}:{self.model}:v1"
+        prompt_hash = hashlib.sha256(self.system_prompt.encode("utf-8")).hexdigest()[:12]
+        return f"{self.name}:{self.model}:v1:{prompt_hash}"
 
     @abstractmethod
     def _complete(self, system_prompt: str, user_prompt: str) -> str:
