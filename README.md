@@ -44,7 +44,7 @@ review-bench/
    Real reviewers evaluate *changes* (what was added vs. removed—for example, removing a `None` guard or `with pool.acquire()` context manager). Every dataset sample provides a standard unified diff and post-PR line numbers.
 
 2. **Externalized SHA-256 disk cache (`$0` reruns)**
-   [`ResponseCache`](reviewbench/cache.py) hashes `(reviewer.name, reviewer.version_tag, diff)` to `.cache/responses/<sha256>.json`. Once a diff is reviewed, rerunning the benchmark, adjusting `--tolerance`, or regenerating reports makes **zero** API calls. Changing a model or prompt version automatically changes `version_tag` and invalidates stale entries.
+   [`ResponseCache`](reviewbench/cache.py) hashes `(reviewer.name, reviewer.version_tag, diff)` to `.cache/responses/<sha256>.json`. Once a diff is reviewed for a given reviewer and `version_tag`, rerunning the benchmark with the same reviewer, model, and prompt (for example, adjusting `--tolerance` or regenerating reports) reuses cached responses without additional API calls. Changing a model or prompt automatically updates `version_tag` and invalidates stale entries for that reviewer.
 
 3. **Proximity-based 1-to-1 scoring**
    Reviewers often flag the `if` line or function signature adjacent to a bug. [`evaluate_sample`](reviewbench/scoring.py) matches findings by normalized file path within `±line_tolerance` lines (default `3`), picking the closest match as a single True Positive and counting extra/off-target findings as False Positives so `TP + FP = total_findings` and recall never exceeds `100%`.
@@ -104,9 +104,9 @@ python -m reviewbench run --reviewers rule_based gemini --tolerance 3
 Note: `--reviewers rule_based gemini` requires `GEMINI_API_KEY` to be set, unless you run with `--skip-unconfigured` (or omit `--reviewers` so unconfigured adapters are skipped automatically).
 
 Useful flags:
-- `--skip-unconfigured` — skip explicitly selected reviewers whose API keys are missing
+- `--skip-unconfigured` — skip explicitly selected reviewers whose API keys are missing (overridden by `--strict` if both are set)
 - `--no-cache` — bypass disk cache and re-query reviewers live
-- `--strict` — fail immediately on missing keys or API errors
+- `--strict` — fail immediately on missing keys or API errors (takes precedence over `--skip-unconfigured`)
 - `--output-dir path` — write `results.json` and `report.md` elsewhere
 - `python -m reviewbench list-reviewers` — show registered adapters
 
